@@ -15,7 +15,7 @@ struct SendingSettings: View {
                 Button("개인정보 처리방침 보기") { document = .privacy }
                 Button("쓰인 코드와 모델 보기") { document = .notice }
             } footer: {
-                Text("녹음, 글, 정리는 이 맥에 저장됩니다. 회의노트를 만든 사람에게 가는 것은 없습니다. 사람을 나누는 모델은 처음 한 번 huggingface.co에서 내려받고, 이때 회의 내용은 보내지 않습니다.\(AppID.hasCloud ? " 아이폰에서 온 회의는 내 iCloud를 거쳐 받습니다." : "") Claude Code가 회의를 찾아 읽는 것은 \"다른 도구\"에서 따로 켜고 끕니다.")
+                Text("녹음, 글, 정리는 이 맥에 저장됩니다. 회의노트를 만든 사람에게 가는 것은 없습니다. 사람을 나누는 모델은 처음 한 번 huggingface.co에서 내려받고, 이때 회의 내용은 보내지 않습니다. 새 버전 확인을 켜 두면 하루에 한 번 GitHub에 묻습니다.\(AppID.hasCloud ? " 아이폰에서 온 회의는 내 iCloud를 거쳐 받습니다." : "") Claude Code가 회의를 찾아 읽는 것은 \"다른 도구\"에서 따로 켜고 끕니다.")
                     .foregroundStyle(.secondary)
             }
         }

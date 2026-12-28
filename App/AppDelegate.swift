@@ -3,6 +3,8 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    /// 새 버전 확인. 확인할 주소가 없는 빌드에서는 nil
+    private(set) lazy var updates = Updates(model: model)
     private var hotKey: HotKey?
     private var mini: MiniRecorder?
     #if DEBUG

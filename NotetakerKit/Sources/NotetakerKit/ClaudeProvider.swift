@@ -85,7 +85,7 @@ public struct ClaudeProvider: SummaryProvider {
         try Outbound.check()
         do {
             output = try await ToolRunner.run(
-                tool, Self.arguments(model: model), environment: Self.environment, folder: folder, input: Self.input(for: request), timeout: timeout
+                tool, Self.arguments(model: model, for: request), environment: Self.environment, folder: folder, input: Self.input(for: request), timeout: timeout
             ) { line in
                 guard Self.isSafe(line) else {
                     isUnsafe.withLock { $0 = true }
@@ -97,16 +97,16 @@ public struct ClaudeProvider: SummaryProvider {
             throw SubscriptionError.late(Int(timeout / 60))
         }
         if isUnsafe.withLock({ $0 }) { throw SubscriptionError.unsafe }
-        var summary = try Self.parse(output)
+        var summary = try Self.parse(output, for: request)
         summary.model = model
         return SummaryChecker.check(summary, against: request)
     }
 
     // MARK: 부르기
 
-    static func arguments(model: String) -> [String] {
+    static func arguments(model: String, for request: SummaryRequest) -> [String] {
         [
-            "-p", "--model", model, "--effort", "low", "--system-prompt", instruction,
+            "-p", "--model", model, "--effort", "low", "--system-prompt", instruction(for: request),
             // 도구, MCP, 훅, 지침, 스킬, 설정 파일, 대화 저장을 끈다
             "--tools", "", "--strict-mcp-config", "--safe-mode", "--restricted", "--setting-sources", "", "--disable-slash-commands", "--no-chrome",
             "--no-session-persistence", "--permission-mode", "dontAsk", "--permission-prompts", "none",
@@ -114,7 +114,9 @@ public struct ClaudeProvider: SummaryProvider {
         ]
     }
 
-    static let instruction = Prompt.instruction + "\n\n답은 아래 JSON 스키마에 맞는 JSON 하나만 씁니다. 앞뒤에 다른 말이나 코드 표시를 붙이지 않습니다.\n" + Prompt.schemaText
+    static func instruction(for request: SummaryRequest) -> String {
+        Prompt.instruction(for: request) + "\n\n답은 아래 JSON 스키마에 맞는 JSON 하나만 씁니다. 앞뒤에 다른 말이나 코드 표시를 붙이지 않습니다.\n" + Prompt.schemaText(for: request)
+    }
 
     /// Claude Code는 글 속의 "@파일"을 도구 없이도 그 파일의 내용으로 바꿔 보낸다(2.1.356에서 확인). 전각 기호로 바꿔 막고, 답에서 되돌린다.
     static func input(for request: SummaryRequest) -> String { Prompt.meeting(request).replacing("@", with: "＠") }
@@ -178,7 +180,7 @@ public struct ClaudeProvider: SummaryProvider {
         return line.message?.content?.contains { $0.type.hasSuffix("tool_use") } != true
     }
 
-    static func parse(_ output: ToolRunner.Output) throws -> MeetingSummary {
+    static func parse(_ output: ToolRunner.Output, for request: SummaryRequest? = nil) throws -> MeetingSummary {
         let lines = output.lines.compactMap(read)
         let limit = lines.last { $0.rate_limit_info != nil }?.rate_limit_info
         guard let result = lines.last(where: { $0.type == "result" }) else {
@@ -197,7 +199,7 @@ public struct ClaudeProvider: SummaryProvider {
         if result.stop_reason == "max_tokens" { throw SubscriptionError.truncated }
         let text = (result.result ?? "").replacing("＠", with: "@")
         guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end,
-              let summary = try? GeminiProvider.summary(fromJSON: Data(text[start...end].utf8)) else { throw SubscriptionError.unreadable }
+              let summary = try? GeminiProvider.summary(fromJSON: Data(text[start...end].utf8), for: request) else { throw SubscriptionError.unreadable }
         return summary
     }
 }

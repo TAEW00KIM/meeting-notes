@@ -59,6 +59,8 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
     /// 회의록은 만들었지만 알려야 할 것
     public var notice: String?
     private var speakerNames: SpeakerNames?
+    private var attendeeNames: Attendees?
+    private var nameGuesses: [NameGuess]?
 
     /// Gemini로 받아쓰려 했지만 기기에서 받아쓴 회의
     public var missedCloud: Bool { staysLocal == false && status == .ready && engine != nil && engine != .gemini }
@@ -68,9 +70,24 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
         set { speakerNames = newValue }
     }
 
+    /// 적어 둔 참석자. 적지 않은 회의와 예전 파일에는 이 칸이 없다
+    public var attendees: Attendees {
+        get { attendeeNames ?? Attendees() }
+        set { attendeeNames = newValue.isEmpty ? nil : newValue }
+    }
+
+    /// 화자가 누구인지에 대한 추측. 정리(`MeetingSummary`)에 두지 않는다. 거기 두면 두 기기의 내용이 달라진 것으로 보여 아이폰에서 고친 것을 받지 않는다
+    public var guesses: [NameGuess] {
+        get { nameGuesses ?? [] }
+        set { nameGuesses = newValue.isEmpty ? nil : newValue }
+    }
+
+    /// 적은 이름으로 본 사람 수. 사람 수를 직접 골랐으면 그것을 따른다. 가져온 파일에는 내가 있는지 알 수 없어 세지 않는다
+    func namedPeople(isRemote: Bool) -> Int? { importedFrom != nil || (isRemote ? remotePeople : people) != nil ? nil : attendees.people(isRemote: isRemote) }
+
     public init(
         id: UUID = UUID(), title: String, titleIsCustom: Bool = false, startedAt: Date = .now, duration: Double = 0,
-        status: Status = .waiting, importedFrom: String? = nil, wantsSummary: Bool = true, people: Int? = nil, remotePeople: Int? = nil, staysLocal: Bool? = nil, problem: String? = nil
+        status: Status = .waiting, importedFrom: String? = nil, wantsSummary: Bool = true, people: Int? = nil, remotePeople: Int? = nil, attendees: Attendees = Attendees(), staysLocal: Bool? = nil, problem: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -82,6 +99,7 @@ public struct Meeting: Codable, Sendable, Identifiable, Equatable {
         self.wantsSummary = wantsSummary
         self.people = people
         self.remotePeople = remotePeople
+        self.attendeeNames = attendees.isEmpty ? nil : attendees
         self.staysLocal = staysLocal
         self.problem = problem
     }
@@ -131,6 +149,10 @@ public struct MeetingSummary: Codable, Sendable, Equatable {
     public var topics: [Topic]
     public var model: String
     public var createdAt: Date
+    /// 모델이 함께 낸 이름 추측. 파일에는 적지 않고, 처리하는 쪽이 회의(`Meeting.guesses`)로 옮긴다
+    var guesses: [NameGuess] = []
+
+    private enum CodingKeys: String, CodingKey { case title, overview, decisions, actions, topics, model, createdAt }
 
     public init(
         title: String, overview: [Point], decisions: [Point], actions: [Action], topics: [Topic],

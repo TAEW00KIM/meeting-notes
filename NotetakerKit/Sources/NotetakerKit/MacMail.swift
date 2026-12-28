@@ -162,6 +162,8 @@ public actor MacMail {
             kept.actions = FinishedActions.carry(from: letter.summary?.actions ?? [], to: kept.actions)
             if !meeting.titleIsCustom, !kept.title.isEmpty { meeting.title = kept.title }
             summary = kept
+            // 그 정리와 함께 나온 추측도 맥의 것이다
+            meeting.guesses = old.flatMap(store.meeting)?.guesses ?? []
         }
         try store.save(meeting, in: staged)
         try store.save(letter.transcript, in: staged)

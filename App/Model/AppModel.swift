@@ -4,7 +4,7 @@ import Observation
 import UniformTypeIdentifiers
 
 /// 설정 창의 탭
-enum SettingsPage { case speech, summary, sending, tools, glossary, phone, layout }
+enum SettingsPage { case speech, summary, sending, tools, glossary, phone, layout, updates }
 
 @Observable @MainActor
 final class AppModel {
@@ -18,6 +18,8 @@ final class AppModel {
     var people: Int?
     /// 화상회의 건너편에서 말하는 사람 수
     var remotePeople: Int?
+    /// 다음 녹음이나 가져오기의 참석자. 한 번 쓰면 비운다
+    var draft = AttendeeDraft()
     /// 다음 녹음이나 가져오기를 이 맥에서만 받아쓸지. nil이면 설정을 따르고, 한 번 쓰면 설정으로 돌아간다.
     var staysLocalNext: Bool?
     var staysLocal: Bool {
@@ -79,7 +81,7 @@ final class AppModel {
     func startRecording() {
         guard recorder == nil else { return }
         let title = "\(Date.now.formatted(.dateTime.month().day())) 회의"
-        let meeting = Meeting(title: title, status: .recording, wantsSummary: Setting.store.bool(forKey: Setting.summarizes), people: people, remotePeople: remotePeople, staysLocal: staysLocal)
+        let meeting = Meeting(title: title, status: .recording, wantsSummary: Setting.store.bool(forKey: Setting.summarizes), people: people, remotePeople: remotePeople, attendees: draft.settled, staysLocal: staysLocal)
         do {
             let folder = try store.create(meeting)
             player.close()
@@ -87,6 +89,7 @@ final class AppModel {
             self.recorder = recorder
             people = nil
             remotePeople = nil
+            draft = AttendeeDraft()
             staysLocalNext = nil
             Task { await recorder.start() }
             Task { await checkClaude() }
@@ -123,7 +126,7 @@ final class AppModel {
     static let importTypes: [UTType] = [.audio, .movie]
 
     func importFiles(_ urls: [URL]) {
-        defer { people = nil; remotePeople = nil; staysLocalNext = nil }
+        defer { people = nil; remotePeople = nil; draft = AttendeeDraft(); staysLocalNext = nil }
         for url in urls {
             let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
             guard let type, Self.importTypes.contains(where: type.conforms) else {
@@ -133,7 +136,7 @@ final class AppModel {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let (meeting, folder) = try store.importFile(url, wantsSummary: Setting.store.bool(forKey: Setting.summarizes), people: people, staysLocal: staysLocal)
+                let (meeting, folder) = try store.importFile(url, wantsSummary: Setting.store.bool(forKey: Setting.summarizes), people: people, attendees: draft.settled, staysLocal: staysLocal)
                 items.insert(MeetingItem(meeting: meeting, folder: folder), at: 0)
                 items.sort { $0.meeting.startedAt > $1.meeting.startedAt }
                 selection = meeting.id
@@ -158,12 +161,14 @@ final class AppModel {
     }
 
     /// 소리에서 다시 받아쓰고 사람을 나누고 정리한다. 받아쓰기에 실패했거나 용어 사전을 고친 뒤에 쓴다.
-    func retranscribe(_ id: UUID, people: Int?, remotePeople: Int?, staysLocal: Bool) {
+    /// - Parameter attendees: nil이면 적어 둔 참석자를 그대로 쓴다.
+    func retranscribe(_ id: UUID, people: Int?, remotePeople: Int?, attendees: Attendees? = nil, staysLocal: Bool) {
         guard let index = items.firstIndex(where: { $0.id == id }), items[index].meeting.status == .ready, savedAll(id) else { return }
         items[index].meeting.status = .waiting
         items[index].meeting.unfinished = .redo
         items[index].meeting.people = people
         items[index].meeting.remotePeople = remotePeople
+        if let attendees { items[index].meeting.attendees = attendees }
         items[index].meeting.staysLocal = staysLocal
         items[index].meeting.problem = nil
         // 앱이 꺼져도 다시 켰을 때 고른 설정 그대로 이어 하도록 적어 둔다
@@ -229,11 +234,10 @@ final class AppModel {
             merged.title = current.meeting.title
             merged.titleIsCustom = true
         }
-        // 다시 받아써 사람이 달라졌으면 옛 이름은 다른 사람을 가리키므로 처리한 쪽을 따른다
+        // 받아쓰기를 막 마쳤으면 처리한 쪽이 새 화자에 맞춰 옮긴 이름을 받는다. 번호가 같아도 다른 사람일 수 있다.
+        // 그 뒤로는(정리하는 동안) 사람이 고친 이름을 따른다
         let speakers = isTick ? [] : Set(store.transcript(in: current.folder).map(\.speaker))
-        if isTick || speakers == Set(current.transcript.map(\.speaker)) { merged.names = current.meeting.names }
-        // 받아쓰기를 막 마쳤으면 목소리로 찾은 나를 받는다. 그 뒤로는 사람이 고친 이름을 따른다
-        if current.meeting.status == .transcribing, let me = meeting.names.owner { merged.names.findMe(me) }
+        if isTick || ![.waiting, .transcribing].contains(current.meeting.status) { merged.names = current.meeting.names }
         // 보낼지는 사람만 바꾼다
         merged.staysLocal = current.meeting.staysLocal
         if !isTick, merged != meeting {
@@ -352,6 +356,13 @@ final class AppModel {
         if new == SpeakerNames.me { owner.ask(speaker, in: items[index]) }
     }
 
+    /// 추측을 지운다. 이름은 그대로 둔다.
+    func dismiss(_ guess: NameGuess, in id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].meeting.guesses.removeAll { $0 == guess }
+        save(id, .meeting, isEdit: false)
+    }
+
     /// 고른 문장만 다른 사람이 한 말로 바꾼다.
     func setSpeaker(_ speaker: Speaker, of segments: [Int], in id: UUID) {
         edit(id) { TranscriptEditor.setSpeaker(speaker, of: Set(segments), in: $0) }
@@ -367,10 +378,10 @@ final class AppModel {
         save(id, .transcript)
     }
 
-    /// 다른 회의에서 붙였던 이름. 최근 회의부터
+    /// 회의에서 붙였거나 적었던 이름. 최근 회의부터. 따로 저장하지 않고 이 맥의 회의에서 모은다
     var usedNames: [String] {
         var seen: Set<String> = []
-        return Array(items.flatMap(\.meeting.names.custom).filter { seen.insert($0).inserted }.prefix(12))
+        return Array(items.flatMap { $0.meeting.names.custom + $0.meeting.attendees.all }.filter { seen.insert($0).inserted }.prefix(20))
     }
 
     func setDone(_ id: OpenAction.ID, _ isDone: Bool) {

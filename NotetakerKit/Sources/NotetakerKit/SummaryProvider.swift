@@ -7,13 +7,16 @@ public struct SummaryRequest: Sendable {
     public var glossary: Glossary
     public var date: Date
     public var names: SpeakerNames
+    /// 적어 둔 참석자. 이름을 모르는 화자가 누구인지 짐작하는 데만 쓴다
+    public var attendees: Attendees
 
-    public init(transcript: [Segment], memo: String, glossary: Glossary, date: Date, names: SpeakerNames = SpeakerNames()) {
+    public init(transcript: [Segment], memo: String, glossary: Glossary, date: Date, names: SpeakerNames = SpeakerNames(), attendees: Attendees = Attendees()) {
         self.transcript = transcript
         self.memo = memo
         self.glossary = glossary
         self.date = date
         self.names = names
+        self.attendees = attendees
     }
 }
 

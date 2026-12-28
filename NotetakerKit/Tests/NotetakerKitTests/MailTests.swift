@@ -131,6 +131,25 @@ import Testing
         #expect(notices.isEmpty)
     }
 
+    @Test func 참석자는_회의와_함께_가고_맥의_추측은_아이폰에서_메모를_고쳐도_남는다() async throws {
+        var (meeting, place) = try add()
+        meeting.attendees = Attendees(mine: ["하린"])
+        try phone.save(meeting, in: place)
+        await send()
+        try await receive()
+        #expect(mac.loadAll()[0].0.attendees == Attendees(mine: ["하린"]))
+        try await summarizeOnMac()
+        let guess = NameGuess(speaker: .person(1), name: "하린", sources: [1])
+        var (mine, folder) = mac.loadAll()[0]
+        mine.guesses = [guess]
+        try mac.save(mine, in: folder)
+        try phone.saveMemo("덧붙인 메모", in: place)
+        await send()
+        try await receive()
+        (mine, folder) = mac.loadAll()[0]
+        #expect(mac.memo(in: folder) == "덧붙인 메모" && mac.summary(in: folder)?.isByClaude == true && mine.guesses == [guess])
+    }
+
     @Test func 아이폰에서_표시를_풀어도_맥에서_막아_둔_것은_풀리지_않는다() async throws {
         let (meeting, place) = try add()
         await send(); try await receive()

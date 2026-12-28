@@ -57,15 +57,22 @@ public actor MeetingProcessor {
                 meeting.duration = max(meeting.duration, duration)
                 meeting.engine = engine
                 meeting.notice = notices.isEmpty ? nil : notices.joined(separator: "\n")
-                if Set(transcript.map(\.speaker)) != Set(old.map(\.speaker)) { meeting.names = SpeakerNames() }
+                // 번호가 같아도 같은 사람이라는 뜻이 아니다. 같은 자리에서 말한 것이 뚜렷한 이름만 옮기고, 나머지는 다시 묻는다
+                (meeting.names, meeting.guesses) = NameCarrier.carry(oldNames, from: old, to: transcript)
                 // 합친 뒤 한 사람만 남았으면 글이 이미 "나"로 적혀 있다
                 if let me, me != .me { meeting.names.findMe(me) }
-                if redo, let summary = store.summary(in: folder) {
-                    // 마디 번호가 달라지므로 전에 한 정리의 근거를 같은 시각의 새 마디로 옮긴다
-                    let moved = SourceMover.move(summary, from: old, to: transcript)
-                    try store.save(SourceMover.rename(moved, from: old, oldNames, to: transcript, meeting.names), in: folder)
+                do {
+                    if redo, let summary = store.summary(in: folder) {
+                        // 마디 번호가 달라지므로 전에 한 정리의 근거를 같은 시각의 새 마디로 옮긴다
+                        let moved = SourceMover.move(summary, from: old, to: transcript)
+                        try store.save(SourceMover.rename(moved, from: old, oldNames, to: transcript, meeting.names), in: folder)
+                    }
+                    try store.save(transcript, in: folder)
+                } catch {
+                    // 새 글을 적지 못했으면 이름도 전의 글에 맞는 것으로 둔다
+                    (meeting.names, meeting.guesses) = (oldNames, original.guesses)
+                    throw error
                 }
-                try store.save(transcript, in: folder)
                 // 새 글을 저장했으니 이제 꺼져도 녹음을 다시 보내지 않고 정리부터 이어 한다
                 meeting.unfinished = nil
                 meeting.attempts = 1
@@ -118,7 +125,7 @@ public actor MeetingProcessor {
         do {
             let request = SummaryRequest(
                 transcript: store.transcript(in: folder), memo: store.memo(in: folder), glossary: store.glossary, date: meeting.startedAt,
-                names: meeting.names
+                names: meeting.names, attendees: meeting.attendees
             )
             var summary = try await provider.summarize(request)
             // 기다리는 동안 사람이 바꾼 제목과 이름은 파일에 있다. 이름을 맞춘 뒤에야 끝낸 할 일을 견줄 수 있다
@@ -127,6 +134,9 @@ public actor MeetingProcessor {
                 meeting.names = now.names
                 if now.titleIsCustom { (meeting.title, meeting.titleIsCustom) = (now.title, true) }
             }
+            // 사용자가 전에 확인한 이름이 모델의 추측보다 먼저다
+            let asked = meeting.guesses.filter(\.wasConfirmed)
+            meeting.guesses = asked + summary.guesses.filter { guess in !asked.contains { $0.speaker == guess.speaker || $0.name == guess.name } }
             summary.actions = FinishedActions.carry(from: store.summary(in: folder)?.actions ?? [], to: summary.actions)
             try store.save(summary, in: folder)
             if !meeting.titleIsCustom, !summary.title.isEmpty { meeting.title = summary.title }
@@ -179,15 +189,19 @@ public actor MeetingProcessor {
         var notices = [warning].compactMap(\.self)
         var tracks: [[Segment]] = []
         var me: Speaker?
+        var isSplit = separator != nil
         let leaks = await Self.leaks(recordings)
         for (recording, original) in heard where !original.isEmpty {
             let isRemote = recording.speaker.isRemote
             let filter = isRemote ? nil : leaks
             var words = filter?.removeLeaks(from: original) ?? original
-            let people = isRemote ? meeting.remotePeople : meeting.people
+            let people = isRemote ? meeting.remotePeople : meeting.people, named = meeting.namedPeople(isRemote: isRemote)
             if let separator, people != 1, !words.isEmpty {
                 do {
-                    let turns = try await separator.turns(in: recording.url, people: people, words: words)
+                    var turns = try await separator.turns(in: recording.url, people: people, words: words)
+                    // 적은 이름의 수는 줄이는 데 쓰지 않는다. 이름을 적지 않은 사람이 말했으면 그 말이 남의 말로 섞인다.
+                    // 이름보다 적게 나뉘었을 때만, 잠깐 말해 빠진 사람이 있는지 그 수로 다시 본다
+                    if let named, Set(turns.map(\.speaker)).count < named { turns = try await separator.turns(in: recording.url, people: named, words: words) }
                     let found = Set(turns.map(\.speaker)).count
                     if let people, found < people, found > 0 {
                         notices.append("\(isRemote ? "화상 상대를" : "내 쪽을") \(people)명으로 정했지만 목소리가 또렷이 다른 사람은 \(found)명이었습니다. 거의 말하지 않은 사람은 따로 나뉘지 않습니다.")
@@ -200,15 +214,29 @@ public actor MeetingProcessor {
                         for index in words.indices where found.contains(words[index].speaker) { words[index].speaker = first }
                     }
                 } catch let skipped as SeparationSkipped {
+                    isSplit = false
                     notices.append(skipped.notice)
                 } catch {
+                    isSplit = false
                     notices.append("사람을 구분하지 못해 한 사람으로 적었습니다. 처음 한 번은 인터넷이 필요합니다. 연결한 뒤 \"다시 받아쓰고 사람 나누기\"를 눌러 주세요.")
                 }
             }
             tracks.append(SegmentBuilder.segments(words))
         }
         let (transcript, owner) = TranscriptAssembler.assemble(tracks, glossary: glossary, owner: me)
+        // 나누지 못한 까닭을 이미 알렸으면 수가 다르다는 말은 덧붙이지 않는다
+        if isSplit { notices += Self.countNotices(meeting, transcript) }
         return (transcript, longest, engine, notices, owner)
+    }
+
+    /// 적은 이름의 수와 나뉜 사람의 수가 다르면 그대로 알린다.
+    static func countNotices(_ meeting: Meeting, _ transcript: [Segment]) -> [String] {
+        [false, true].compactMap { isRemote in
+            let found = Set(transcript.map(\.speaker).filter { $0.isRemote == isRemote && $0 != .unknown }).count
+            guard let named = meeting.namedPeople(isRemote: isRemote), found > 0, found != named else { return nil }
+            let wrote = "\(isRemote ? "화상 상대로" : "내 쪽에") 적은 사람은 \(isRemote ? "" : "나까지 ")\(named)명인데 목소리는 \(found)명으로 나뉘었습니다."
+            return wrote + (found < named ? " 거의 말하지 않은 사람은 따로 나뉘지 않습니다." : " 적지 않은 사람이 말했거나, 한 사람의 말이 둘로 나뉘었을 수 있습니다.")
+        }
     }
 
     /// 앞 엔진이 안 되면 다음 엔진으로 모든 트랙을 다시 받아쓴다. 한 회의에 두 엔진의 글이 섞이지 않는다.

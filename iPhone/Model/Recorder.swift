@@ -45,6 +45,7 @@ final class Recorder {
         self.folder = folder
         self.store = store
         self.source = source
+        draft = AttendeeDraft(attendees: meeting.attendees)
     }
 
     var wantsSummary: Bool {
@@ -60,6 +61,15 @@ final class Recorder {
     var people: Int? {
         get { meeting.people }
         set { meeting.people = newValue; saveMeeting() }
+    }
+
+    /// 참석자. 치던 글은 넣거나 녹음을 마칠 때 회의에 적는다
+    var draft: AttendeeDraft {
+        didSet {
+            guard draft.attendees != oldValue.attendees else { return }
+            meeting.attendees = draft.attendees
+            saveMeeting()
+        }
     }
 
     private func saveMeeting() {
@@ -234,6 +244,7 @@ final class Recorder {
         try? store.saveMemo(memo, in: folder)
         let chunks = AudioChunk.list(in: folder.chunks)
         meeting.status = .waiting
+        meeting.attendees = draft.settled
         meeting.duration = chunks.map { $0.offset + $0.duration }.max() ?? 0
         try? store.save(meeting, in: folder)
         await status.end(elapsed: meeting.duration, isSaved: !chunks.isEmpty)

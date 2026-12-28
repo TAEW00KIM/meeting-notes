@@ -20,6 +20,9 @@ struct SummaryColumn: View {
                         Text("이 맥에서 고친 회의라, 그 뒤 아이폰에서 고친 것은 반영하지 않았습니다.").scaledText(13).foregroundStyle(.secondary)
                     }
                 }
+                if item.meeting.status == .ready, let speaker = item.meeting.openGuesses.first?.speaker, let place = item.transcript.first(where: { $0.speaker == speaker }) {
+                    Button("이름을 확인할 화자가 \(item.meeting.openGuesses.count)명 있습니다") { show([place.id]) }.buttonStyle(.borderless).scaledText(15).help("받아쓴 글에서 확인합니다")
+                }
                 if let summary = item.summary { content(summary) }
                 state
                 if let notice = item.meeting.notice {

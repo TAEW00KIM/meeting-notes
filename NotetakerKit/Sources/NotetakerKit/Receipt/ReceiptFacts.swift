@@ -55,7 +55,7 @@ public struct ReceiptFacts: Sendable, Equatable {
         startsAt = meeting.startedAt
         order = Self.order(of: meeting, in: all, now)
         let near = Set(transcript.map(\.speaker).filter { !$0.isRemote })
-        guard duration >= 1, (meeting.people ?? 1) == 1, tracks.contains(.me), tracks.contains(where: \.isRemote), near == [.me], transcript.contains(where: \.speaker.isRemote), meeting.names.label(.me) == SpeakerNames.me else { return }
+        guard duration >= 1, (meeting.people ?? meeting.attendees.people(isRemote: false) ?? 1) == 1, tracks.contains(.me), tracks.contains(where: \.isRemote), near == [.me], transcript.contains(where: \.speaker.isRemote), meeting.names.label(.me) == SpeakerNames.me else { return }
         let mine = Self.mine(transcript, counts: counts)
         if mine.seconds >= 1 { self.mine = mine }
     }

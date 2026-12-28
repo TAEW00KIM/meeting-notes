@@ -37,7 +37,12 @@ def summarize(prompt):
     topics = [{"title": names[i], "points": [point(r, r[2]) for r in rows[i * size:(i + 1) * size] if len(r[2]) > 15][:5]} for i in range(4)]
     result = {"title": "예약 서비스 배포 준비", "overview": [point(rows[0], "예약 서비스의 다음 배포 일정과 남은 문제를 정리함")] + decisions[:2],
               "decisions": decisions, "actions": actions, "topics": [t for t in topics if t["points"]]}
+    asked = re.search(r"^참석자\(.*?\): (.*)$", prompt, re.M)
+    if asked:  # 자기 이름을 말한 줄만 근거로 삼는다
+        people = [(name, find(name + "입니다")) for name in asked[1].split(", ")]
+        result["names"] = [{"speaker": row[1], "name": name, "sources": [row[0]]} for name, row in people if row]
     if mode == "bad":
+        if asked: result["names"] = [{"speaker": rows[0][1], "name": "홍길동", "sources": [rows[0][0]]}, {"speaker": "화자 9", "name": asked[1].split(", ")[0], "sources": [99999]}]
         result["decisions"].append({"text": "원문에 없는 결정", "sources": [99999]})
         result["actions"].append({"text": "지어낸 담당과 기한", "owner": "홍길동", "due": "내년 3월까지", "sources": [rows[0][0]]})
     return result

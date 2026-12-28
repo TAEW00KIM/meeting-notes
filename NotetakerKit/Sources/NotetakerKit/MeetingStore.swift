@@ -90,11 +90,11 @@ public struct MeetingStore: Sendable {
     }
 
     /// 가져온 원본을 회의 폴더로 복사한다. 같은 디스크면 APFS가 공간을 더 쓰지 않는다.
-    public func importFile(_ file: URL, wantsSummary: Bool, people: Int? = nil, staysLocal: Bool? = nil) throws -> (Meeting, Folder) {
+    public func importFile(_ file: URL, wantsSummary: Bool, people: Int? = nil, attendees: Attendees = Attendees(), staysLocal: Bool? = nil) throws -> (Meeting, Folder) {
         let created = (try? file.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .now
         let meeting = Meeting(
             title: file.deletingPathExtension().lastPathComponent, startedAt: created,
-            importedFrom: file.lastPathComponent, wantsSummary: wantsSummary, people: people, staysLocal: staysLocal
+            importedFrom: file.lastPathComponent, wantsSummary: wantsSummary, people: people, attendees: attendees, staysLocal: staysLocal
         )
         let folder = try create(meeting)
         // 원본 이름이 mic이나 system이어도 말한 쪽을 잘못 붙이지 않게 이름을 바꾼다

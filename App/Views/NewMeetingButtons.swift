@@ -13,14 +13,12 @@ struct NewMeetingButtons: ToolbarContent {
         ToolbarSpacer(.fixed)
         ToolbarItem {
             @Bindable var model = model
-            Menu {
-                SidePeoplePickers(mine: $model.people, remote: $model.remotePeople)
+            AttendeeButton(draft: $model.draft, mine: $model.people, remote: $model.remotePeople) {
                 Divider()
                 Toggle("이 맥에서만", isOn: $model.staysLocal)
-            } label: {
-                Label(PeopleText.label(mine: model.people, remote: model.remotePeople), systemImage: "person.2").labelStyle(.titleAndIcon)
+                Text("켜면 녹음도 글도 이름도 밖으로 보내지 않고, 정리도 하지 않습니다.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            .help("다음 녹음에만 쓰는 설정: 말하는 사람 수, 녹음과 글을 밖으로 보낼지")
+            .help("다음 녹음에만 쓰는 설정: 참석자, 녹음과 글을 밖으로 보낼지")
         }
         ToolbarItem {
             Button("녹음 시작", systemImage: "record.circle", action: model.startRecording)

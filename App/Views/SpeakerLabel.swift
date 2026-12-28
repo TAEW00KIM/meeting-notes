@@ -5,6 +5,8 @@ import SwiftUI
 struct SpeakerLabel: View {
     let name: String
     let color: Color
+    /// 바로 고를 수 있는 참석자 이름
+    var names: [String] = []
     let rename: ((String) -> Void)?
     @Environment(\.textScale) private var scale
     @State private var isEditing = false
@@ -15,7 +17,7 @@ struct SpeakerLabel: View {
                 .buttonStyle(.plain)
                 .help("눌러서 이름 바꾸기")
                 .accessibilityHint("이름을 바꿉니다")
-                .popover(isPresented: $isEditing, arrowEdge: .leading) { SpeakerNameEditor(name: name, rename: rename) }
+                .popover(isPresented: $isEditing, arrowEdge: .leading) { SpeakerNameEditor(name: name, names: names, rename: rename) }
         } else {
             label
         }

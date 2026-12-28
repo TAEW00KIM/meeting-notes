@@ -34,9 +34,9 @@ nonisolated enum Consent: String, CaseIterable, Identifiable {
     /// 무엇이
     var what: String {
         switch self {
-        case .google: "녹음에서 말소리가 있는 부분, 받아쓴 글, 메모, 용어 사전, 회의 날짜와 붙인 이름"
-        case .anthropic: "받아쓴 글, 메모, 용어 사전, 회의 날짜와 붙인 이름. 녹음은 보내지 않습니다."
-        case .icloud: "녹음, 받아쓴 글, 메모, 정리, 제목과 날짜, 붙인 이름. 이미 저장된 회의도 보냅니다."
+        case .google: "녹음에서 말소리가 있는 부분, 받아쓴 글, 메모, 용어 사전, 회의 날짜, 붙인 이름과 적은 참석자"
+        case .anthropic: "받아쓴 글, 메모, 용어 사전, 회의 날짜, 붙인 이름과 적은 참석자. 녹음은 보내지 않습니다."
+        case .icloud: "녹음, 받아쓴 글, 메모, 정리, 제목과 날짜, 붙인 이름과 적은 참석자. 이미 저장된 회의도 보냅니다."
         }
     }
 

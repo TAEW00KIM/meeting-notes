@@ -18,7 +18,7 @@ The interface is in Korean and transcription is set to Korean (`ko-KR`). Downloa
 
 - Records your microphone and the Mac's sound as two separate tracks, so your voice and the other side of a video call do not mix. Start and stop from the menu bar or with Control+Option+R in any app.
 - Shows the text while you record, and lets you take notes next to it.
-- After you stop, transcribes the recording again and separates up to eight voices on each track. You can set the number of people, name them, or enroll your own voice so the app can find you.
+- After you stop, transcribes the recording again and separates up to eight voices on each track. Type the attendees before you record and the app asks who said what, showing the line it relied on. A name is used only after you confirm it. You can also enroll your own voice so the app can find you.
 - Makes a summary, decisions, to-dos and topics. Every item links to the sentences it came from. Items without a source are dropped, and an owner or due date that was not said in the meeting is left empty.
 - Plays the recording from any sentence. You can correct sentences and speakers, search all meetings, and copy a meeting as Markdown.
 - Takes existing recordings: drop an audio or video file on the window.
@@ -52,8 +52,9 @@ Tell everyone who is there that you are recording, and get their agreement first
 | Always | Recordings, text, notes, summaries, glossary | On your device. On the Mac in `~/회의노트 자료`, one folder per meeting, readable only by your user account |
 | First recording, import or voice enrollment | Nothing from the meeting. The app downloads the speaker models (about 120 MB) | From huggingface.co, which sees your IP address |
 | First transcription | Nothing from the meeting. macOS or iOS downloads its Korean speech model | From Apple |
-| You allow Claude Code for summaries (Mac) | Transcript, notes, glossary, date, speaker names. Not the recording | Anthropic, through your own Claude Code |
-| You enter a Gemini key and allow it | Speech parts of the recording, transcript, notes, glossary, date, speaker names | Google, with your own key |
+| You allow Claude Code for summaries (Mac) | Transcript, notes, glossary, date, speaker names and the attendees you typed. Not the recording | Anthropic, through your own Claude Code |
+| You enter a Gemini key and allow it | Speech parts of the recording, transcript, notes, glossary, date, speaker names and the attendees you typed | Google, with your own key |
+| Update checks are on, once a day, or you click "지금 확인" (Mac) | Nothing from your meetings. The app's version is shown, and the list of versions and the new app are downloaded | github.com, which sees your IP address |
 | You turn on "맥에서 보기" (show on Mac) on the iPhone | Whole meetings, including ones already recorded. Not those marked "이 아이폰에서만" (this iPhone only) | Your own iCloud, removed once your Mac has it |
 | You connect an MCP client | The meetings it asks for | That client and the model provider it uses |
 
@@ -71,7 +72,9 @@ You need a Mac with Apple silicon and macOS 26 or later.
 
 When you first record, macOS asks for the microphone, and for system audio if you want the other side of a call.
 
-The app does not check for updates. To hear about new versions, choose Watch > Custom > Releases at the top of this page. To update, quit the app and replace it in Applications with the new one. Your meetings and settings stay.
+The app asks once whether to look for a new version each day. When there is one it tells you, and it downloads and replaces itself only after you click. If a meeting is being recorded or summarized, it waits until that is done. You can turn this off or check right away in Settings > 업데이트. Your meetings and settings stay.
+
+Versions 0.1.0 and 0.1.1 cannot do this yet, so replace the app in Applications by hand once. An app you built yourself does not check for updates either.
 
 The downloaded app cannot receive meetings from the iPhone app. That needs iCloud under your own developer account, so build both apps yourself for it.
 
@@ -148,7 +151,7 @@ The tests use fake servers and generated sound. They do not touch the microphone
 ## Code
 
 - `NotetakerKit/`: shared by both apps. Recording, transcription, speakers, summaries, storage, the meeting receipt.
-- `App/`: the Mac app. `App/MCP/` is the MCP server.
+- `App/`: the Mac app. `App/MCP/` is the MCP server and `App/Updates/` checks for new versions.
 - `iPhone/`: the iPhone app and its Lock Screen activity.
 - `docs/design.md`: how it is put together and why (Korean).
 
@@ -159,6 +162,7 @@ Comments and test names are in Korean.
 | | Made by | License |
 | --- | --- | --- |
 | [FluidAudio](https://github.com/FluidInference/FluidAudio) 0.18.8 | Fluid Inference | Apache 2.0 |
+| [Sparkle](https://github.com/sparkle-project/Sparkle) 2.11.1, updates (Mac) | Sparkle Project | MIT |
 | [Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization), speaker separation | NVIDIA, CoreML version by Fluid Inference | OpenMDW 1.1 |
 | [speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1), voice features | pyannote, WeSpeaker, BUT Speech@FIT, CoreML version by Fluid Inference | CC BY 4.0 |
 | [Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), optional transcription | Cohere, CoreML version by Fluid Inference | Apache 2.0 |

@@ -20,6 +20,7 @@ struct RecordingView: View {
             columns
         }
         .task { try? await Task.sleep(for: .milliseconds(300)); sideLimit = 1200 }
+        .background { WindowVisibility { recorder.isWindowVisible = $0 } }
         .onAppear { route = model.route }
         .onChange(of: model.claudeStatus) { route = model.route }
         .onChange(of: model.consents) { route = model.route }
@@ -68,8 +69,8 @@ struct RecordingView: View {
                         .accessibilityLabel("녹음한 시간")
                 }
                 .fixedSize()
-                LiveWave(name: TrackName.microphone, color: TrackName.color(.me), level: recorder.levels[.mic] ?? 0, isOff: recorder.problems[.mic] != nil)
-                LiveWave(name: TrackName.mac, color: TrackName.color(.other), level: recorder.levels[.system] ?? 0, isOff: recorder.problems[.system] != nil)
+                LiveWave(recorder: recorder, track: .mic, name: TrackName.microphone, color: TrackName.color(.me))
+                LiveWave(recorder: recorder, track: .system, name: TrackName.mac, color: TrackName.color(.other))
                 Button(recorder.isPaused ? "이어서 녹음" : "멈춤") { Task { await recorder.togglePause() } }
                     .controlSize(.large)
                     .disabled(recorder.isStopping || recorder.isChangingPause)
@@ -79,7 +80,7 @@ struct RecordingView: View {
                     .disabled(recorder.isStopping)
             }
             HStack(spacing: Space.l) {
-                SidePeoplePickers(mine: $recorder.people, remote: $recorder.remotePeople).fixedSize()
+                AttendeeButton(draft: $recorder.draft, mine: $recorder.people, remote: $recorder.remotePeople) {}.fixedSize()
                 if !route.isEmpty {
                     Toggle("이 맥에서만", isOn: $recorder.staysLocal)
                         .help("켜면 녹음도 글도 밖으로 보내지 않습니다. 정리는 하지 않고, 받아쓰기 정확도는 조금 떨어집니다")

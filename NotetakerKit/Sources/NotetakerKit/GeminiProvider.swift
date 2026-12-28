@@ -66,7 +66,7 @@ public struct GeminiProvider: SummaryProvider {
 
     public func summarize(_ request: SummaryRequest) async throws -> MeetingSummary {
         let answer = try await send(try Self.body(for: request))
-        var summary = try Self.parse(answer)
+        var summary = try Self.parse(answer, for: request)
         summary.model = model
         return SummaryChecker.check(summary, against: request)
     }
@@ -75,11 +75,11 @@ public struct GeminiProvider: SummaryProvider {
 
     static func body(for request: SummaryRequest) throws -> Data {
         let body: [String: Any] = [
-            "systemInstruction": ["parts": [["text": Prompt.instruction]]],
+            "systemInstruction": ["parts": [["text": Prompt.instruction(for: request)]]],
             "contents": [["role": "user", "parts": [["text": Prompt.meeting(request)]]]],
             "generationConfig": [
                 "responseMimeType": "application/json",
-                "responseJsonSchema": Prompt.schema,
+                "responseJsonSchema": Prompt.schema(asksNames: request.asksNames),
                 "thinkingConfig": ["thinkingLevel": "LOW"],
                 "maxOutputTokens": 32_768,
             ],
@@ -156,7 +156,7 @@ public struct GeminiProvider: SummaryProvider {
     // MARK: 답
 
     /// 한 번에 온 답과 "data: {…}" 줄로 나눠 온 답을 모두 읽는다.
-    static func parse(_ data: Data) throws -> MeetingSummary {
+    static func parse(_ data: Data, for request: SummaryRequest? = nil) throws -> MeetingSummary {
         struct Response: Decodable {
             struct Candidate: Decodable {
                 struct Content: Decodable {
@@ -184,23 +184,28 @@ public struct GeminiProvider: SummaryProvider {
         case let reason?: throw SummaryError.blocked(reason)
         }
         let text = candidates.flatMap { $0.content?.parts ?? [] }.filter { $0.thought != true }.compactMap(\.text).joined()
-        return try summary(fromJSON: Data(text.utf8))
+        return try summary(fromJSON: Data(text.utf8), for: request)
     }
 
-    public static func summary(fromJSON data: Data) throws -> MeetingSummary {
+    /// - Parameter request: 참석자를 적은 회의면 이름 추측도 읽는다. 근거를 확인한 것만 남는다
+    public static func summary(fromJSON data: Data, for request: SummaryRequest? = nil) throws -> MeetingSummary {
         guard let draft = try? JSONDecoder().decode(Draft.self, from: data) else { throw SummaryError.unreadable }
-        return draft.summary
+        var summary = draft.summary
+        if let request, request.asksNames { summary.guesses = GuessChecker.check((draft.names ?? []).map { .init(speaker: $0.speaker, name: $0.name, sources: $0.sources) }, against: request) }
+        return summary
     }
 
     private struct Draft: Decodable {
         struct Point: Decodable { let text: String; let sources: [Int] }
         struct Action: Decodable { let text: String; let owner: String?; let due: String?; let sources: [Int] }
         struct Topic: Decodable { let title: String; let points: [Point] }
+        struct Name: Decodable { let speaker: String; let name: String; let sources: [Int] }
         let title: String
         let overview: [Point]
         let decisions: [Point]
         let actions: [Action]
         let topics: [Topic]
+        let names: [Name]?
 
         var summary: MeetingSummary {
             func points(_ items: [Point]) -> [MeetingSummary.Point] { items.map { .init(text: $0.text, sources: $0.sources) } }

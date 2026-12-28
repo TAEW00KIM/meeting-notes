@@ -11,7 +11,7 @@ struct TranscriptColumn: View {
     var body: some View {
         let palette = SpeakerPalette(item)
         let paragraphs = Paragraph.list(item.transcript, name: item.meeting.names.label)
-        let actions = actions
+        let actions = actions, guesses = guesses(paragraphs)
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -22,7 +22,7 @@ struct TranscriptColumn: View {
                             paragraph: paragraph, name: isSame ? nil : name, color: name.flatMap(palette.color) ?? .secondary,
                             marked: Set(target?.segments ?? []).intersection(paragraph.segments.map(\.id)),
                             playing: paragraph.segments.contains { $0.id == playing } ? playing : nil,
-                            query: model.query, nameOf: item.meeting.names.label, actions: actions
+                            query: model.query, nameOf: item.meeting.names.label, guess: isSame ? nil : guesses[paragraph.id], actions: actions
                         )
                     }
                 }
@@ -44,9 +44,20 @@ struct TranscriptColumn: View {
                 rename: { model.renameSpeaker($0, in: item.id, to: $1) },
                 choices: choices,
                 setSpeaker: { model.setSpeaker($1, of: $0.map(\.id), in: item.id) },
-                setText: { model.setText($1, of: $0.id, in: item.id) }
+                setText: { model.setText($1, of: $0.id, in: item.id) },
+                names: item.meeting.freeNames,
+                dismissGuess: { model.dismiss($0, in: item.id) }
             )
         )
+    }
+
+    /// 화자마다 이름이 보이는 첫 문단에 추측을 붙인다. 정리하는 동안에는 곧 새 추측이 나오므로 묻지 않는다.
+    private func guesses(_ paragraphs: [Paragraph]) -> [Paragraph.ID: (guess: NameGuess, source: Segment?)] {
+        guard item.meeting.status == .ready else { return [:] }
+        return item.meeting.openGuesses.reduce(into: [:]) { result, guess in
+            guard let first = paragraphs.first(where: { $0.speaker == guess.speaker }) else { return }
+            result[first.id] = (guess, item.transcript.first { guess.sources.contains($0.id) })
+        }
     }
 
     private func choices(for speaker: Speaker) -> [(speaker: Speaker, name: String)] {

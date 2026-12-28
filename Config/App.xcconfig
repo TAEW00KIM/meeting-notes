@@ -14,4 +14,9 @@ MAC_ENTITLEMENTS = App/Notetaker.entitlements
 PHONE_ENTITLEMENTS =
 APP_HAS_ICLOUD = NO
 
+// 새 버전을 물을 주소와 그 서명의 공개 키. 비워 두면 새 버전을 확인하지 않습니다. Releases의 앱에만 들어 있습니다.
+// Where to look for new versions and the public key that signs them. Empty means no update checks. Only the app on Releases has them.
+APP_FEED_URL =
+APP_UPDATE_KEY =
+
 #include? "Local.xcconfig"

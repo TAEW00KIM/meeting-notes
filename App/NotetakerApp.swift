@@ -10,6 +10,7 @@ struct NotetakerApp: App {
         }
         .defaultSize(width: 1240, height: 780)
         .commands {
+            UpdateCommands(updates: delegate.updates)
             RecordingCommands(model: delegate.model)
             PlaybackCommands(model: delegate.model)
             TextScaleCommands()
@@ -22,7 +23,7 @@ struct NotetakerApp: App {
         }
 
         Settings {
-            SettingsView().environment(delegate.model)
+            SettingsView(updates: delegate.updates).environment(delegate.model)
         }
     }
 }

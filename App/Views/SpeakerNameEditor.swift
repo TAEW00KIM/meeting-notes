@@ -5,12 +5,23 @@ struct SpeakerNameEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     let name: String
+    /// 바로 고를 수 있는 참석자 이름
+    var names: [String] = []
     let rename: (String) -> Void
     @State private var draft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             Text("\(name)의 이름").bold()
+            if !names.isEmpty {
+                Text("참석자를 누르면 바로 붙습니다").font(.callout).foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), alignment: .leading)], alignment: .leading, spacing: Space.s) {
+                    ForEach(names, id: \.self) { attendee in
+                        Button { pick(attendee) } label: { Text(attendee).lineLimit(1).frame(maxWidth: .infinity) }.help("\(attendee)(으)로 정하기")
+                    }
+                }
+                .accessibilityLabel("참석자")
+            }
             HStack {
                 TextField("이름", text: $draft, prompt: Text(name)).textFieldStyle(.roundedBorder).onSubmit(save)
                 if !model.usedNames.isEmpty {
@@ -35,8 +46,10 @@ struct SpeakerNameEditor: View {
         dismiss()
     }
 
-    private func useMe() {
-        rename(SpeakerNames.me)
+    private func useMe() { pick(SpeakerNames.me) }
+
+    private func pick(_ name: String) {
+        rename(name)
         dismiss()
     }
 }

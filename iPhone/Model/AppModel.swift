@@ -209,7 +209,8 @@ final class AppModel {
     func keepWorking() { work.hold() }
 
     /// 소리에서 다시 받아쓰고 사람을 나누고 정리한다.
-    func retranscribe(_ id: UUID, people: Int?, staysLocal: Bool) {
+    /// - Parameter attendees: nil이면 적어 둔 참석자를 그대로 쓴다.
+    func retranscribe(_ id: UUID, people: Int?, attendees: Attendees? = nil, staysLocal: Bool) {
         guard let index = items.firstIndex(where: { $0.id == id }), items[index].meeting.status == .ready, savedAll(id) else { return }
         // 이 아이폰에서만으로 바꿨으면 남아 있는 전송과 답부터 치운다
         if staysLocal {
@@ -219,6 +220,7 @@ final class AppModel {
         items[index].meeting.status = .waiting
         items[index].meeting.unfinished = .redo
         items[index].meeting.people = people
+        if let attendees { items[index].meeting.attendees = attendees }
         items[index].meeting.staysLocal = staysLocal
         items[index].meeting.problem = nil
         // 앱이 꺼져도 다시 켰을 때 이어 하도록 적어 둔다
@@ -452,10 +454,10 @@ final class AppModel {
         save(id, .transcript)
     }
 
-    /// 다른 회의에서 붙였던 이름. 최근 회의부터
+    /// 회의에서 붙였거나 적었던 이름. 최근 회의부터. 따로 저장하지 않고 이 아이폰의 회의에서 모은다
     var usedNames: [String] {
         var seen: Set<String> = []
-        return Array(items.flatMap(\.meeting.names.custom).filter { seen.insert($0).inserted }.prefix(12))
+        return Array(items.flatMap { $0.meeting.names.custom + $0.meeting.attendees.all }.filter { seen.insert($0).inserted }.prefix(20))
     }
 
     func setDone(_ id: UUID, action: Int, _ isDone: Bool) {

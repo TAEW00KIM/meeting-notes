@@ -5,6 +5,10 @@ options:
     macOS: "26.0"
     iOS: "26.0"
 packages:
+  # 새 버전을 받아 바꾸는 도구(MIT). 판 번호가 아니라 2.11.1의 커밋에 고정한다
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    revision: 7653e0fd5fedeac1951de8059ca891396f8b808c
   NotetakerKit:
     path: NotetakerKit
 configFiles:
@@ -12,7 +16,7 @@ configFiles:
   Release: Config/App.xcconfig
 settings:
   base:
-    MARKETING_VERSION: "0.1.1"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
@@ -38,6 +42,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: NotetakerKit
+      - package: Sparkle
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
@@ -66,6 +71,20 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
+        # 새 버전 확인. 주소가 비어 있으면(직접 빌드한 앱) 확인하지 않는다
+        SUFeedURL: $(APP_FEED_URL)
+        SUPublicEDKey: $(APP_UPDATE_KEY)
+        SUScheduledCheckInterval: 86400
+        # 누르기 전에는 받지 않고, 이 맥의 정보를 덧붙여 보내지 않는다
+        SUAllowsAutomaticUpdates: NO
+        SUEnableSystemProfiling: NO
+        # 목록과 파일의 서명이 이 앱의 공개 키와 맞을 때만 받는다. 뒤의 셋을 적지 않으면 20일 뒤나 Apple 서명만 맞을 때도 받는다
+        SURequireSignedFeed: YES
+        SURequireFeedBundleIdentifier: YES
+        SUVerifyUpdateBeforeExtraction: YES
+        SUSignedFeedFailureExpirationInterval: 0
+        SUAllowsKeyRotationBeforeExtraction: NO
+        SUAllowsPackageUpdates: NO
         NSMicrophoneUsageDescription: 회의에서 내 목소리를 녹음하고 받아쓰는 데 씁니다. 이 맥에서 받아쓰며, 내가 Gemini를 연결하고 허용했을 때만 녹음이 Google로 전송됩니다.
         NSAudioCaptureUsageDescription: 화상회의 상대 목소리를 녹음하고 받아쓰는 데 씁니다. 이 맥에서 받아쓰며, 내가 Gemini를 연결하고 허용했을 때만 녹음이 Google로 전송됩니다.
         NSAppTransportSecurity:
@@ -78,6 +97,7 @@ targets:
     sources:
       - path: iPhone
         excludes: [Widgets, Tests, "*.plist"]
+      - App/Model/AttendeeDraft.swift
       - App/Model/MeetingItem.swift
       - App/Model/MeetingSearch.swift
       - App/Model/Player.swift

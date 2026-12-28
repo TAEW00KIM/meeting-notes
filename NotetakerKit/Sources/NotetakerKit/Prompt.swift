@@ -22,6 +22,20 @@ public enum Prompt {
     문장은 "~하기로 함", "~필요"처럼 짧게 끝내고, 말에 없는 내용은 쓰지 않습니다. 해당하는 것이 없으면 빈 목록으로 둡니다.
     """
 
+    /// 참석자를 적은 회의에서만 덧붙인다. 적지 않은 회의의 요청은 전과 같다
+    static let namesInstruction = """
+
+
+    이름 맞추기
+    - names: 이름을 모르는 화자("화자 1", "상대 2", "화상 상대")가 참석자 가운데 누구인지, 받아쓴 글에 근거가 있을 때만 씁니다. speaker는 줄에 적힌 말한 쪽 그대로, name은 참석자 목록에 적힌 그대로, sources는 그 이름이 나온 근거 줄의 번호입니다.
+      - 근거가 되는 것: 자기 이름을 말한 줄("정하린입니다"), 이름을 불린 바로 다음에 그 부름에 답한 것, 이름을 불러 맡긴 일을 받은 것.
+      - 이름을 부른 사람은 그 이름의 주인이 아닙니다. 없는 사람 이야기("민석 님은 오늘 못 왔어요")는 근거가 아닙니다.
+      - 말투, 맡은 일, 말한 차례, 남은 사람이 하나라는 것만으로 짐작하지 않습니다. 확실하지 않거나 근거끼리 어긋나면 넣지 않습니다. 한 이름은 한 화자에게만 씁니다.
+    - 다른 항목에는 맞춘 이름을 쓰지 말고, 말한 쪽을 줄에 적힌 그대로("화자 1") 씁니다.
+    """
+
+    static func instruction(for request: SummaryRequest) -> String { request.asksNames ? instruction + namesInstruction : instruction }
+
     public static func meeting(_ request: SummaryRequest) -> String {
         var text = "회의 날짜: \(request.date.formatted(.dateTime.locale(Locale(identifier: "ko_KR")).year().month().day().weekday()))\n"
         if !request.glossary.terms.isEmpty {
@@ -32,6 +46,7 @@ public enum Prompt {
         }
         let memo = request.memo.trimmingCharacters(in: .whitespacesAndNewlines)
         if !memo.isEmpty { text += "\n회의 중에 내가 적은 메모(중요하게 본 것):\n\(memo)\n" }
+        if request.asksNames { text += "\n참석자(아직 어느 화자인지 모름): \(request.freeNames.joined(separator: ", "))\n" }
         text += "\n받아쓴 글:\n"
         for segment in request.transcript {
             let speaker = request.names.label(segment.speaker).map { " \($0)" } ?? ""
@@ -40,12 +55,15 @@ public enum Prompt {
         return text
     }
 
-    public static var schemaText: String {
-        (try? JSONSerialization.data(withJSONObject: schema, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    /// 모델에 보내는 글 전부. 눈으로 볼 때 쓴다
+    public static func whole(_ request: SummaryRequest) -> String { instruction(for: request) + "\n\n답의 JSON 모양:\n" + schemaText(for: request) + "\n\n" + meeting(request) }
+
+    static func schemaText(for request: SummaryRequest) -> String {
+        (try? JSONSerialization.data(withJSONObject: schema(asksNames: request.asksNames), options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 
-    /// 답의 모양. Any를 담지만 바뀌지 않는 값이다.
-    nonisolated(unsafe) static let schema: [String: Any] = {
+    /// 답의 모양
+    static func schema(asksNames: Bool) -> [String: Any] {
         func object(_ properties: [String: Any]) -> [String: Any] {
             ["type": "object", "properties": properties, "required": properties.keys.sorted()]
         }
@@ -54,12 +72,14 @@ public enum Prompt {
         let optional: [String: Any] = ["type": ["string", "null"]]
         let sources = list(["type": "integer"])
         let point = object(["text": string, "sources": sources])
-        return object([
+        var parts: [String: Any] = [
             "title": string,
             "overview": list(point),
             "decisions": list(point),
             "actions": list(object(["text": string, "owner": optional, "due": optional, "sources": sources])),
             "topics": list(object(["title": string, "points": list(point)])),
-        ])
-    }()
+        ]
+        if asksNames { parts["names"] = list(object(["speaker": string, "name": string, "sources": sources])) }
+        return object(parts)
+    }
 }

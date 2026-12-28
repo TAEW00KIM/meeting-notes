@@ -7,8 +7,13 @@ import Observation
 final class Recorder {
     private(set) var meeting: Meeting
     let folder: MeetingStore.Folder
+    /// 큰 창에 보이는 글. 창이 가려진 동안에는 그대로 두었다가, 다시 보이면 한 번에 맞춘다
     private(set) var segments: [Segment] = []
     private(set) var drafts: [Speaker: String] = [:]
+    /// 지금까지 받은 글. 보이는지와 상관없이 쌓는다
+    @ObservationIgnored private var heardText: (segments: [Segment], drafts: [Speaker: String]) = ([], [:])
+    /// 큰 창이 조금이라도 보이는지. 녹음과 받아쓰기는 이 값을 보지 않는다
+    var isWindowVisible = true { didSet { if isWindowVisible { showText() } } }
     private(set) var levels: [Track: Double] = [:]
     /// 트랙별로 녹음하지 못하는 까닭
     private(set) var problems: [Track: String] = [:]
@@ -45,6 +50,7 @@ final class Recorder {
         self.meeting = meeting
         self.folder = folder
         self.store = store
+        draft = AttendeeDraft(attendees: meeting.attendees)
     }
 
     var wantsSummary: Bool {
@@ -78,6 +84,15 @@ final class Recorder {
         get { meeting.people }
         set {
             meeting.people = newValue
+            try? store.save(meeting, in: folder)
+        }
+    }
+
+    /// 참석자. 치던 글은 넣거나 녹음을 마칠 때 회의에 적는다.
+    var draft: AttendeeDraft {
+        didSet {
+            guard draft.attendees != oldValue.attendees else { return }
+            meeting.attendees = draft.attendees
             try? store.save(meeting, in: folder)
         }
     }
@@ -150,23 +165,26 @@ final class Recorder {
         try? store.saveMemo(memo, in: folder)
         let chunks = AudioChunk.list(in: folder.chunks)
         meeting.status = .waiting
+        meeting.attendees = draft.settled
         meeting.duration = chunks.map { $0.offset + $0.duration }.max() ?? 0
         try? store.save(meeting, in: folder)
         return !chunks.isEmpty
     }
 
-    private func receive(_ event: RecordingSession.Event) {
+    func receive(_ event: RecordingSession.Event) {
         switch event {
         case .level(let track, let level):
             guard !isPaused else { return }
             levels[track] = level
             if level > 0.05, !heard.contains(track) { heard.insert(track) }
         case .transcript(.draft(let speaker, let text)):
-            drafts[speaker] = text
+            heardText.drafts[speaker] = text
+            if isWindowVisible { drafts = heardText.drafts }
         case .transcript(.final(let segment)):
             var segment = segment
-            segment.id = segments.count + 1
-            segments.append(segment)
+            segment.id = heardText.segments.count + 1
+            heardText.segments.append(segment)
+            if isWindowVisible { segments = heardText.segments }
         case .warning(let message):
             warning = message
         case .noisy(let message):
@@ -178,6 +196,11 @@ final class Recorder {
         case .failed(let track, let message):
             problems[track] = message
         }
+    }
+
+    private func showText() {
+        if segments != heardText.segments { segments = heardText.segments }
+        if drafts != heardText.drafts { drafts = heardText.drafts }
     }
 
     private func scheduleMemoSave() {

@@ -75,6 +75,15 @@ public struct SpeakerNames: Codable, Sendable, Equatable {
 
     public func label(_ speaker: Speaker) -> String? { names[speaker.rawValue] ?? speaker.defaultLabel }
 
+    /// 이 화자에게 붙인 이름. "나"도 들어간다. 붙이지 않았으면 nil
+    public func given(_ speaker: Speaker) -> String? { names[speaker.rawValue] }
+
+    /// 이름을 붙이지 않아 "화자 1"이나 "화상 상대"로 보이는 화자인지
+    public func isUnnamed(_ speaker: Speaker) -> Bool { given(speaker) == nil && speaker.defaultLabel.map(Self.isPlaceholder) == true }
+
+    /// 이미 누군가에게 붙인 이름인지
+    public func uses(_ name: String) -> Bool { names.values.contains(name) }
+
     /// 사용자가 붙인 이름. "나"는 뺀다.
     public var custom: [String] { names.values.filter { $0 != Self.me }.sorted() }
 

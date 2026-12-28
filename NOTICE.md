@@ -5,6 +5,11 @@
 - Apache License 2.0
 - 화자 구분(`Diarizer`)과 Cohere 받아쓰기를 쓴다.
 
+## Sparkle 2.11.1 (맥 앱)
+- https://github.com/sparkle-project/Sparkle (커밋 7653e0fd5fedeac1951de8059ca891396f8b808c)
+- MIT License. Copyright (c) 2006-2013 Andy Matuschak, 2009-2013 Elgato Systems GmbH, 2011-2014 Kornel Lesiński, 2015-2017 Mayur Pawashe, 2014 C.W. Betts, 2014 Petroules Corporation, 2014 Big Nerd Ranch. 전문과 함께 든 코드의 라이선스는 앱 안의 `Sparkle-LICENSE.txt`에 있다.
+- 새 버전을 확인하고 받아서 바꾸는 데 쓴다. 맥 앱 안에 들어 있다. 한국어 문구는 이 저장소의 `Config/Sparkle.ko.strings`로 바꿨다.
+
 ## 화자 구분 모델 (NVIDIA Nemotron 3 Diarization)
 - 원본: nvidia/Nemotron-3-Diarization, https://huggingface.co/nvidia/Nemotron-3-Diarization
 - CoreML 변환본: FluidInference/nemotron-3-diarization-coreml, 커밋 25a90f97f254428d4b30374b76af9c74fdee8327의 `split/Nemotron3Diarizer_c128_split_w8a8`

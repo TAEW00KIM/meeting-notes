@@ -37,5 +37,27 @@
 	<string>화상회의 상대 목소리를 녹음하고 받아쓰는 데 씁니다. 이 맥에서 받아쓰며, 내가 Gemini를 연결하고 허용했을 때만 녹음이 Google로 전송됩니다.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>회의에서 내 목소리를 녹음하고 받아쓰는 데 씁니다. 이 맥에서 받아쓰며, 내가 Gemini를 연결하고 허용했을 때만 녹음이 Google로 전송됩니다.</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SUAllowsKeyRotationBeforeExtraction</key>
+	<false/>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
+	<key>SUFeedURL</key>
+	<string>$(APP_FEED_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(APP_UPDATE_KEY)</string>
+	<key>SURequireFeedBundleIdentifier</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUSignedFeedFailureExpirationInterval</key>
+	<integer>0</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

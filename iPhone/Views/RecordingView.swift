@@ -11,6 +11,7 @@ struct RecordingView: View {
     @Bindable var recorder: Recorder
     @AppStorage(Setting.remindsToTell, store: Setting.store) private var remindsToTell = false
     @State private var pane = Pane.transcript
+    @State private var isNaming = false
     @State private var route = SendingText.Route(audio: true)
     @FocusState private var isWriting: Bool
     @State private var position = ScrollPosition(edge: .top)
@@ -37,6 +38,7 @@ struct RecordingView: View {
             }
         }
         .onAppear { route = model.route }
+        .sheet(isPresented: $isNaming) { AttendeeSheet(draft: $recorder.draft, people: $recorder.people) }
     }
 
     private var clock: some View {
@@ -53,7 +55,13 @@ struct RecordingView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             if !route.isEmpty { Toggle("이 아이폰에서만", isOn: $recorder.staysLocal) }
             if route.summary != nil { Toggle("끝나면 Gemini로 정리", isOn: $recorder.wantsSummary) }
-            LabeledContent("말하는 사람") { PeoplePicker(title: "말하는 사람", people: $recorder.people) }
+            Button { isNaming = true } label: {
+                LabeledContent("참석자") {
+                    Text(recorder.people.map { "\($0)명" } ?? recorder.draft.attendees.people(isRemote: false).map { "나까지 \($0)명" } ?? "적기").foregroundStyle(.tint)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
             Text(SendingText.afterRecording(staysLocal: recorder.staysLocal, summarizes: recorder.wantsSummary, route: route)).font(Typo.meta).foregroundStyle(.secondary)
         }
     }
