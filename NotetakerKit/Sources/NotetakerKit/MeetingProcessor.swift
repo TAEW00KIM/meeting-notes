@@ -224,6 +224,8 @@ public actor MeetingProcessor {
             do {
                 var heard: Heard = []
                 var longest = 0.0
+                // 소리는 났지만 말이 없던 트랙. 회의 중에 울린 알림음이 그렇다
+                var silent: [(speaker: Speaker, failure: GeminiRecognizer.Failure, seconds: Double)] = []
                 for (place, recording) in recordings.enumerated() {
                     // 앱이 꺼지기 전에 받아 둔 답이 있으면 같은 녹음을 또 보내지 않는다
                     if recognizer.engine == .gemini, let kept = store.received(in: folder).first(where: { $0.isFor(recording.url, glossary) }) {
@@ -231,14 +233,25 @@ public actor MeetingProcessor {
                         longest = max(longest, kept.duration)
                         continue
                     }
-                    let result = try await recognizer.transcribe(recording.url, speaker: recording.speaker, glossary: glossary) { value in
-                        Task { await onProgress((Double(place) + value) / Double(recordings.count)) }
+                    let result: (words: [TimedWord], duration: Double)
+                    do {
+                        result = try await recognizer.transcribe(recording.url, speaker: recording.speaker, glossary: glossary) { value in
+                            Task { await onProgress((Double(place) + value) / Double(recordings.count)) }
+                        }
+                    } catch let failure as GeminiRecognizer.Failure {
+                        guard case .noWords(let seconds) = failure else { throw failure }
+                        silent.append((recording.speaker, failure, seconds))
+                        continue
                     }
                     if recognizer.engine == .gemini { store.keep(result.words, result.duration, of: recording.url, glossary, in: folder) }
                     heard.append((recording, result.words))
                     longest = max(longest, result.duration)
                 }
-                return (heard, longest, recognizer.engine, warning)
+                // 한 트랙에라도 글이 있으면 그 글을 쓴다. 어디에도 없을 때만 답이 잘못된 것으로 보고 다음 엔진으로 넘어간다
+                if let first = silent.first, heard.allSatisfy(\.words.isEmpty) { throw first.failure }
+                let empty = silent.map { "\($0.speaker.isRemote ? "맥에서 난 소리" : "마이크 소리") \(Int($0.seconds.rounded()))초에서는 말을 찾지 못했습니다." }
+                let notes = [warning].compactMap(\.self) + empty
+                return (heard, longest, recognizer.engine, notes.isEmpty ? nil : notes.joined(separator: " "))
             } catch is CancellationError {
                 throw CancellationError()
             } catch {

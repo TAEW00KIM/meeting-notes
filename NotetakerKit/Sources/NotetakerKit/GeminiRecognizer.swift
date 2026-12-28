@@ -7,6 +7,8 @@ import Foundation
 public struct GeminiRecognizer: SpeechRecognizer {
     public enum Failure: LocalizedError, Equatable {
         case badKey, noCredit, busy, offline, rejected(Int), incomplete
+        /// 답은 제대로 왔는데 글이 없다. 소리가 난 길이(초)를 함께 알린다
+        case noWords(seconds: Double)
 
         public var errorDescription: String? {
             switch self {
@@ -16,6 +18,7 @@ public struct GeminiRecognizer: SpeechRecognizer {
             case .offline: "인터넷에 연결되지 않았거나 답이 늦습니다."
             case .rejected(let code): "Gemini가 녹음을 받지 않았습니다(\(code))."
             case .incomplete: "Gemini가 끝까지 받아쓰지 못했습니다."
+            case .noWords: "Gemini가 녹음에서 말을 찾지 못했습니다."
             }
         }
     }
@@ -65,8 +68,8 @@ public struct GeminiRecognizer: SpeechRecognizer {
                 words = more
             } catch let error as CancellationError { throw error } catch { break }
         }
-        // 말소리가 한참 있는데 글이 비었으면 제대로 된 답이 아니다
-        guard !words.isEmpty || audio.voiced < 5 else { throw Failure.incomplete }
+        // 소리는 났는데 글이 비었다. 알림음뿐이었는지 답이 잘못됐는지는 다른 트랙까지 본 쪽이 정한다
+        guard !words.isEmpty || audio.voiced < 5 else { throw Failure.noWords(seconds: audio.voiced) }
         progress(1)
         return (words, duration)
     }
