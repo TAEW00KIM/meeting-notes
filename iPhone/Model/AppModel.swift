@@ -36,7 +36,7 @@ final class AppModel {
     /// 읽어 오기만 한다. 하다 만 일은 `launch`가 잇는다.
     init(store: MeetingStore = .standard) {
         self.store = store
-        Consent.settle(hasMeetings: !store.loadAll().isEmpty || !store.deleted().isEmpty)
+        Consent.settle()
         consents = Set(Consent.allCases.filter(\.isGiven))
         isNew = Setting.store.bool(forKey: Setting.isNew)
         GeminiProvider.forgetOldDefault(in: Setting.store, key: Setting.model)

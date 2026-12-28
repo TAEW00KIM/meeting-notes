@@ -8,11 +8,11 @@ extension SummaryMethodTests {
     private func asNew(_ work: () async throws -> Void) async throws {
         Setting.store.removeObject(forKey: Setting.summaryMethod)
         setenv("NOTETAKER_NEW", "reset", 1)
-        Consent.settle(hasMeetings: false)
+        Consent.settle()
         setenv("NOTETAKER_NEW", "keep", 1)
         defer {
             unsetenv("NOTETAKER_NEW")
-            Consent.settle(hasMeetings: true)
+            Consent.settle()
         }
         try await work()
     }
@@ -22,14 +22,14 @@ extension SummaryMethodTests {
 
     private var fakeClaude: String { URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../tools/fake_claude.py").standardizedFileURL.path }
 
-    @Test func 새로_쓰는_사람은_모두_꺼진_채_시작하고_쓰던_사람은_그대로다() async throws {
-        Consent.settle(hasMeetings: true)
+    @Test func 새로_쓰는_사람은_모두_꺼진_채_시작하고_고른_것은_남는다() async throws {
+        Consent.settle()
         #expect(given == Consent.allCases.count && !Setting.store.bool(forKey: Setting.isNew))
         try await asNew {
             #expect(given == 0 && Setting.store.bool(forKey: Setting.isNew))
             // 다시 켜도 고른 것이 남는다
             Consent.google.set(true)
-            Consent.settle(hasMeetings: true)
+            Consent.settle()
             #expect(Consent.google.isGiven && !Consent.anthropic.isGiven)
         }
         #expect(given == Consent.allCases.count)

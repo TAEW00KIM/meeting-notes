@@ -10,18 +10,16 @@ nonisolated enum Consent: String, CaseIterable, Identifiable {
     var isGiven: Bool { Setting.store.bool(forKey: key) }
     func set(_ isGiven: Bool) { Setting.store.set(isGiven, forKey: key) }
 
-    /// 앱을 켤 때 한 번 부른다. 허락을 묻기 전부터 쓰던 사람은 보내는 것을 알고 켜 둔 것이라 그대로 두고, 새로 쓰는 사람은 모두 꺼진 채 시작한다.
-    /// - Parameter hasMeetings: 이미 저장된 회의가 있는지
-    static func settle(hasMeetings: Bool) {
+    /// 앱을 켤 때 한 번 부른다. 모두 꺼진 채 시작한다. 저장된 회의가 있어도 허락한 것으로 짐작하지 않는다.
+    static func settle() {
         let store = Setting.store, mark = "consentSettled", wants = Setting.testNew
         if Setting.testHome != nil, wants == "reset" { for key in store.dictionaryRepresentation().keys where Setting.all.contains(key) || key.hasPrefix("consent") { store.removeObject(forKey: key) } }
-        // 시험은 따로 정하지 않으면 전부터 쓰던 사람으로 돈다. 앞의 시험이 남긴 값은 보지 않는다
+        // 시험은 따로 정하지 않으면 모두 허락한 것으로 돈다. 앞의 시험이 남긴 값은 보지 않는다
         let isPlainTest = Setting.testHome != nil && wants == nil
         guard isPlainTest || !store.bool(forKey: mark) else { return }
-        let isOld = Setting.testHome != nil ? isPlainTest : hasMeetings || Setting.chosen.contains { store.object(forKey: $0) != nil }
-        for consent in allCases { consent.set(isOld) }
-        store.set(!isOld, forKey: Setting.isNew)
-        store.set(!isOld, forKey: Setting.remindsToTell)
+        for consent in allCases { consent.set(isPlainTest) }
+        store.set(!isPlainTest, forKey: Setting.isNew)
+        store.set(!isPlainTest, forKey: Setting.remindsToTell)
         store.set(true, forKey: mark)
     }
 

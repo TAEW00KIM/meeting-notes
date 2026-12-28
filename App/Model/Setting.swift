@@ -30,12 +30,12 @@ nonisolated enum Setting {
 
     /// 처음 안내를 아직 닫지 않았다
     static let isNew = "isNew"
-    /// 녹음을 시작할 때 함께 있는 사람에게 알리라고 적는다. 전부터 쓰던 사람에게는 적지 않는다
+    /// 녹음을 시작할 때 함께 있는 사람에게 알리라고 적는다
     static let remindsToTell = "remindsToTell"
 
-    /// 사용자가 바꿀 수 있는 설정. 하나라도 저장되어 있으면 새로 쓰는 사람이 아니다
+    /// 사용자가 바꿀 수 있는 설정
     static let chosen = [summarizes, model, summaryMethod, layout, showsMini, textScale, usesGemini, showsOnMac, summarizesOnMac]
-    /// 뒤의 둘은 `Consent.settle`이 적는다. 적는 도중에 앱이 꺼져 이것만 남을 수 있어, 쓰던 사람인지 가르는 데 쓰지 않는다
+    /// 뒤의 둘은 `Consent.settle`이 적는다
     static let all = chosen + [isNew, remindsToTell]
 
     /// 시험용 자료를 쓰는 폴더. 진짜 앱이면 nil

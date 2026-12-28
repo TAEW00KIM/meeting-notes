@@ -24,7 +24,7 @@ struct SummaryGuide: View {
         } else if model.route.icloud, Outbound.allows(item.meeting), Setting.store.bool(forKey: Setting.summarizesOnMac) {
             Text("맥에서 회의노트를 켜면 Claude Code로 정리해 이 아이폰으로 돌려보냅니다. 그동안 받아쓴 글은 위의 \"받아쓴 글\"에서 볼 수 있습니다.").foregroundStyle(.secondary)
         } else {
-            Text("받아쓴 글은 위의 \"받아쓴 글\"에서 보고, 듣고, 고칠 수 있습니다. 요약과 할 일까지 만들려면 설정에서 맥의 회의노트나 Gemini API 키를 연결하세요.").foregroundStyle(.secondary)
+            Text("받아쓴 글은 위의 \"받아쓴 글\"에서 보고, 듣고, 고칠 수 있습니다. 요약과 할 일까지 만들려면 설정에서 \(AppID.hasCloud ? "맥의 회의노트나 " : "")Gemini API 키를 연결하세요.").foregroundStyle(.secondary)
             Button("설정 열기") { showsSettings = true }
                 .sheet(isPresented: $showsSettings) { SettingsView() }
         }

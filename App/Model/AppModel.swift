@@ -53,7 +53,7 @@ final class AppModel {
         self.fakes = fakes
         store.closeToOthers()
         processor = MeetingProcessor(store: store, separator: separator, owner: separator == nil ? nil : OwnerFinder())
-        Consent.settle(hasMeetings: !store.loadAll().isEmpty)
+        Consent.settle()
         consents = Set(Consent.allCases.filter(\.isGiven))
         isNew = Setting.store.bool(forKey: Setting.isNew)
         GeminiProvider.forgetOldDefault(in: Setting.store, key: Setting.model)

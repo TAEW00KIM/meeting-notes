@@ -19,7 +19,7 @@ enum SampleMeeting {
         var meeting = Meeting(title: "예시: \(summary.title)", titleIsCustom: true, duration: transcript.map(\.end).max() ?? 0, status: .ready, importedFrom: "예시 회의.m4a", staysLocal: true)
         meeting.engine = .apple
         #if os(iOS)
-        meeting.notice = "이 정리는 예시로 넣은 것입니다. 내 회의에서 요약과 할 일을 만들려면 설정에서 맥의 회의노트나 Gemini API 키를 연결하세요. 받아쓰기는 이 아이폰만으로 됩니다."
+        meeting.notice = "이 정리는 예시로 넣은 것입니다. 내 회의에서 요약과 할 일을 만들려면 설정에서 \(AppID.hasCloud ? "맥의 회의노트나 " : "")Gemini API 키를 연결하세요. 받아쓰기는 이 아이폰만으로 됩니다."
         #else
         meeting.notice = "이 정리는 예시로 넣은 것입니다. 내 회의는 마친 뒤 Claude Code로 정리할 수 있습니다."
         #endif
