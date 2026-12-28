@@ -1,0 +1,212 @@
+name: Notetaker
+options:
+  developmentLanguage: ko
+  deploymentTarget:
+    macOS: "26.0"
+    iOS: "26.0"
+packages:
+  NotetakerKit:
+    path: NotetakerKit
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    CODE_SIGN_IDENTITY: $(APP_SIGN_IDENTITY)
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  Notetaker:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      # 화자 구분 모델과 코드의 출처(CC-BY-4.0은 표시가 필요하다)
+      - path: NOTICE.md
+        buildPhase: resources
+      - path: PRIVACY.ko.md
+        buildPhase: resources
+      - path: PRIVACY.en.md
+        buildPhase: resources
+      # 처음 쓰는 사람이 보는 예시 회의. 만든 목소리와 지어낸 내용이다
+      - path: Sample
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: NotetakerKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        APP_NAME: 회의노트
+        APP_HIDES_FROM_DOCK: "NO"
+      configs:
+        # 시험 앱을 진짜로 알고 녹음하면 /tmp에 저장돼 잃는다. 이름과 식별자를 다르게 하고 Dock에 나오지 않게 한다
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).debug
+          APP_NAME: 회의노트 시험
+          APP_HIDES_FROM_DOCK: "YES"
+          CODE_SIGN_ENTITLEMENTS: App/Notetaker.entitlements
+        # 시험 앱에는 iCloud 권한이 없다. 우편함은 NOTETAKER_MAILBOX로 준 폴더로 시험한다
+        Release:
+          CODE_SIGN_ENTITLEMENTS: $(MAC_ENTITLEMENTS)
+    info:
+      path: App/Info.plist
+      properties:
+        AppID: $(APP_ID)
+        AppHasCloud: $(APP_HAS_ICLOUD)
+        CFBundleDisplayName: $(APP_NAME)
+        CFBundleName: $(APP_NAME)
+        LSUIElement: $(APP_HIDES_FROM_DOCK)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        NSMicrophoneUsageDescription: 회의에서 내 목소리를 녹음하고 받아쓰는 데 씁니다. 이 맥에서 받아쓰며, 내가 Gemini를 연결하고 허용했을 때만 녹음이 Google로 전송됩니다.
+        NSAudioCaptureUsageDescription: 화상회의 상대 목소리를 녹음하고 받아쓰는 데 씁니다. 이 맥에서 받아쓰며, 내가 Gemini를 연결하고 허용했을 때만 녹음이 Google로 전송됩니다.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+
+  # 아이폰판. 화면은 iPhone/, 맥과 같은 모델과 문구는 App/의 파일을 함께 쓴다
+  NotetakerPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: iPhone
+        excludes: [Widgets, Tests, "*.plist"]
+      - App/Model/MeetingItem.swift
+      - App/Model/MeetingSearch.swift
+      - App/Model/Player.swift
+      - App/Model/Setting.swift
+      - App/Views/Meeting+Text.swift
+      - App/Views/MeetingStatusText.swift
+      - App/Views/PeoplePicker.swift
+      - App/Model/SendingText.swift
+      - App/Model/Consent.swift
+      - App/Model/SampleMeeting.swift
+      - App/Model/RoomLeft.swift
+      - App/Model/DeviceRecognizer.swift
+      - App/Views/ConsentSheet.swift
+      - App/Views/PolicyView.swift
+      - App/Model/OwnerVoice.swift
+      - App/Views/OwnerVoiceSection.swift
+      - App/Views/RememberVoice.swift
+      - App/Views/VoiceReadingSheet.swift
+      - App/Views/SpeakerPalette.swift
+      - App/Views/TranscriptTarget.swift
+      - path: NOTICE.md
+        buildPhase: resources
+      - path: PRIVACY.ko.md
+        buildPhase: resources
+      - path: PRIVACY.en.md
+        buildPhase: resources
+      # 처음 쓰는 사람이 보는 예시 회의. 만든 목소리와 지어낸 내용이다
+      - path: Sample
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: NotetakerKit
+      - target: NotetakerPhoneWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: $(PHONE_ENTITLEMENTS)
+        CODE_SIGN_IDENTITY: $(APP_SIGN_IDENTITY)
+        # 확장과 버전이 같아야 올라간다
+        MARKETING_VERSION: "1.0"
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: iPhone/Info.plist
+      properties:
+        AppID: $(APP_ID)
+        AppHasCloud: $(APP_HAS_ICLOUD)
+        CFBundleDisplayName: 회의노트
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [audio]
+        # HTTPS와 시스템이 주는 암호화, 해시만 쓴다
+        ITSAppUsesNonExemptEncryption: false
+        BGTaskSchedulerPermittedIdentifiers: [$(APP_ID).process.*]
+        NSSupportsLiveActivities: true
+        NSMicrophoneUsageDescription: 함께 앉아 하는 회의를 녹음하고 받아쓰는 데 씁니다. 이 아이폰에서 받아쓰며, 내가 Gemini를 연결하고 허용했을 때만 녹음이 Google로 전송됩니다.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        # 공유 메뉴와 파일 앱에서 녹음 파일을 이 앱으로 보낼 수 있게 한다
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: 녹음 파일
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.audio, public.movie]
+        NSPhotoLibraryAddUsageDescription: 회의영수증 그림을 사진에 저장할 때만 씁니다. 사진을 읽지는 않습니다.
+
+  NotetakerPhoneWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: iPhone/Widgets
+        excludes: ["*.plist"]
+      - iPhone/Shared
+      - path: iPhone/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).widgets
+        CODE_SIGN_IDENTITY: $(APP_SIGN_IDENTITY)
+        MARKETING_VERSION: "1.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: iPhone/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: 회의노트
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  NotetakerPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [iPhone/Tests]
+    dependencies:
+      - target: NotetakerPhone
+      - package: NotetakerKit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).tests
+
+  # 앱을 띄우지 않고 모델 코드만 시험한다. 앱에 붙여 돌리면 실제 회의와 키를 쓴다
+  NotetakerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [App/Model, AppTests]
+    dependencies:
+      - package: NotetakerKit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).mactests
+
+schemes:
+  Notetaker:
+    build:
+      targets: {Notetaker: all}
+    test:
+      targets: [NotetakerTests]
+      environmentVariables:
+        NOTETAKER_HOME: /tmp/nt-apptests
+  NotetakerPhone:
+    build:
+      targets: {NotetakerPhone: all}
+    test:
+      targets: [NotetakerPhoneTests]

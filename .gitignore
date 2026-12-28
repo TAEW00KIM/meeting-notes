@@ -1,0 +1,6 @@
+.build/
+build.noindex/
+*.xcodeproj/
+Config/Local.xcconfig
+__pycache__/
+.DS_Store
